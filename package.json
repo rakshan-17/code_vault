@@ -1,0 +1,12 @@
+{
+  "name": "projectminds-portfolio",
+  "version": "1.0.0",
+  "description": "ProjectMinds Portfolio MVP",
+  "main": "index.html",
+  "dependencies": {
+    "@vercel/kv": "^3.0.0"
+  },
+  "devDependencies": {
+    "vercel": "^54.0.0"
+  }
+}
