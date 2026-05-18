@@ -60,7 +60,17 @@ export default async function handler(req, res) {
       }
 
       const reviews = await response.json();
-      return res.status(200).json(reviews && reviews.length ? reviews : MOCK_REVIEWS);
+      
+      // Map lowercase columns from Postgres back to camelCase for the frontend
+      const formattedReviews = (reviews || []).map(r => ({
+        id: r.id,
+        name: r.name,
+        rating: r.rating,
+        reviewText: r.reviewtext || r.reviewText || '',
+        date: r.date
+      }));
+
+      return res.status(200).json(formattedReviews.length ? formattedReviews : MOCK_REVIEWS);
     } catch (error) {
       console.error('Failed to fetch from Supabase. Falling back to mock data:', error);
       return res.status(200).json(MOCK_REVIEWS);
@@ -75,16 +85,18 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: 'Missing required fields' });
       }
 
-      const newReview = {
+      // PostgREST/Postgres is case-insensitive, so reviewText got created as reviewtext in SQL.
+      // We map camelCase to lowercase when sending to Supabase.
+      const supabasePayload = {
         name,
         rating: parseInt(rating),
-        reviewText,
+        reviewtext: reviewText,
         date: new Date().toISOString()
       };
 
       if (!hasSupabase) {
         console.warn('Supabase not configured. Simulating post submission.');
-        return res.status(201).json({ success: true, review: newReview, note: 'Simulated' });
+        return res.status(201).json({ success: true, review: { ...supabasePayload, reviewText }, note: 'Simulated' });
       }
 
       // Insert to Supabase via native REST API
@@ -96,7 +108,7 @@ export default async function handler(req, res) {
           'Content-Type': 'application/json',
           'Prefer': 'return=representation'
         },
-        body: JSON.stringify(newReview)
+        body: JSON.stringify(supabasePayload)
       });
 
       if (!response.ok) {
@@ -105,7 +117,18 @@ export default async function handler(req, res) {
       }
 
       const insertedData = await response.json();
-      return res.status(201).json({ success: true, review: insertedData[0] || newReview });
+      const insertedRow = insertedData[0] || {};
+      
+      // Format returned row back to camelCase for frontend
+      const formattedRow = {
+        id: insertedRow.id,
+        name: insertedRow.name,
+        rating: insertedRow.rating,
+        reviewText: insertedRow.reviewtext || insertedRow.reviewText || reviewText,
+        date: insertedRow.date
+      };
+
+      return res.status(201).json({ success: true, review: formattedRow });
     } catch (error) {
       console.error('Failed to add review to Supabase:', error);
       return res.status(500).json({ error: 'Failed to add review', details: error.message });
